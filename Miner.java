@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -95,17 +94,12 @@ public class Miner implements ClientModInitializer {
         } else say("Patrz na nowy kamień (max 4)");
     }
 
-    boolean start(Minecraft mc, Item skip) {
+    boolean start(Minecraft mc, int slot) {
         var inv = mc.player.getInventory();
-        for (int i = 0; i < 9; i++) {
-            var s = inv.getItem(i);
-            if (s.is(ItemTags.PICKAXES) && !s.is(skip)) {
-                inv.setSelectedSlot(i);
-                on = true; stuck = 0; health = mc.player.getHealth();
-                return true;
-            }
-        }
-        return false;
+        if (slot < 0 || !inv.getItem(slot).is(ItemTags.PICKAXES)) return false;
+        inv.setSelectedSlot(slot);
+        on = true; stuck = 0; health = mc.player.getHealth();
+        return true;
     }
 
     void halt(Minecraft mc) {

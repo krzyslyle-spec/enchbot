@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.Item;
@@ -38,7 +39,7 @@ public class EnchBot implements ClientModInitializer {
     private final Properties cfg = new Properties();
     static EnchBot INSTANCE;
     boolean on, grind, mining;
-    private int wait, tries, noOffer, mineTicks;
+    private int wait, tries, noOffer, mineTicks, mineSlot;
     private Item target;
 
     @Override
@@ -80,6 +81,14 @@ public class EnchBot implements ClientModInitializer {
         if (!cfg.containsKey("enchant")) { say("Najpierw: /enchbot enchant fortune 3"); return; }
         if (held.isEmpty() || held.isEnchanted() || held.getCount() != 1) { say("Trzymaj 1 niezaklęty przedmiot."); return; }
         target = held.getItem();
+        // kilof do kopania: inny slot hotbara niż trzymany, najlepiej już zaklęty
+        var inv = mc.player.getInventory();
+        mineSlot = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = inv.getItem(i);
+            if (i == inv.getSelectedSlot() || !s.is(ItemTags.PICKAXES)) continue;
+            if (mineSlot < 0 || (s.isEnchanted() && !inv.getItem(mineSlot).isEnchanted())) mineSlot = i;
+        }
         on = true; grind = false; mining = false; tries = 0; noOffer = 0; wait = 0;
         say("Włączony");
     }
@@ -99,8 +108,8 @@ public class EnchBot implements ClientModInitializer {
         if (!grind && !p.isCreative() && p.experienceLevel < 30 && !Miner.INSTANCE.blocks.isEmpty()) {
             if (m != p.inventoryMenu) p.closeContainer();
             else if (mc.screen == null) {
-                if (Miner.INSTANCE.start(mc, target)) { mining = true; mineTicks = 0; }
-                else stop(mc, "Potrzebuję w hotbarze kilofa innego niż zaklinany przedmiot");
+                if (Miner.INSTANCE.start(mc, mineSlot)) { mining = true; mineTicks = 0; }
+                else stop(mc, "Włóż do hotbara drugi kilof (do kopania) i włącz od nowa");
             }
             return;
         }
@@ -163,6 +172,7 @@ public class EnchBot implements ClientModInitializer {
     private int findItem(AbstractContainerMenu m, int from) {
         int found = -1;
         for (int i = from; i < m.slots.size(); i++) {
+            if (mineSlot >= 0 && i == m.slots.size() - 9 + mineSlot) continue; // kilof do kopania zostaje
             ItemStack s = m.getSlot(i).getItem();
             if (s.is(target) || (target == Items.BOOK && s.is(Items.ENCHANTED_BOOK))) {
                 if (found >= 0) return -1;
