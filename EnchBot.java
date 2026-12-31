@@ -38,7 +38,7 @@ public class EnchBot implements ClientModInitializer {
     private final Properties cfg = new Properties();
     static EnchBot INSTANCE;
     boolean on, grind, mining;
-    private int wait, tries, noOffer;
+    private int wait, tries, noOffer, mineTicks;
     private Item target;
 
     @Override
@@ -63,7 +63,10 @@ public class EnchBot implements ClientModInitializer {
             if (!on || mc.player == null) return;
             if (mining) {
                 if (!Miner.INSTANCE.on) { mining = false; on = false; say("Kopacz stanął, wyłączam pętlę"); }
-                else if (mc.player.experienceLevel >= 30) { Miner.INSTANCE.halt(mc); mining = false; tries = 0; wait = 10; }
+                else if (++mineTicks >= 1200) { // sprawdzaj poziom co minutę (20 ticków = 1 s)
+                    mineTicks = 0;
+                    if (mc.player.experienceLevel >= 30) { Miner.INSTANCE.halt(mc); mining = false; tries = 0; wait = 10; }
+                }
             } else if (--wait <= 0) { wait = 10; step(mc); }
         });
     }
@@ -96,7 +99,7 @@ public class EnchBot implements ClientModInitializer {
         if (!grind && !p.isCreative() && p.experienceLevel < 30 && !Miner.INSTANCE.blocks.isEmpty()) {
             if (m != p.inventoryMenu) p.closeContainer();
             else if (mc.screen == null) {
-                if (Miner.INSTANCE.start(mc, target)) mining = true;
+                if (Miner.INSTANCE.start(mc, target)) { mining = true; mineTicks = 0; }
                 else stop(mc, "Potrzebuję w hotbarze kilofa innego niż zaklinany przedmiot");
             }
             return;
